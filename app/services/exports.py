@@ -68,10 +68,11 @@ def users_csv(
     """The user table with the current filters, all pages. Audited (`export.users_csv`)."""
     page = stats.list_users(db, admin, q=q, chair_id=chair_id, status=status, sort=sort, direction=direction,
                             page=1, page_size=None)
-    header = [t(f"admin.csv.{k}") for k in ("name", "chair", "shots", "consumed", "paid", "balance",
+    header = [t(f"admin.csv.{k}") for k in ("name", "email", "chair", "shots", "consumed", "paid", "balance",
                                             "last_activity", "status")]
-    rows = [[csv_text(r.display_name), csv_text(r.chair_short), r.shots, _money(r.consumed_cents),
-             _money(r.paid_cents), _money(r.balance_cents), _local(r.last_activity_at), csv_text(r.status)]
+    rows = [[csv_text(r.display_name), csv_text(r.email or ""), csv_text(r.chair_short), r.shots,
+             _money(r.consumed_cents), _money(r.paid_cents), _money(r.balance_cents),
+             _local(r.last_activity_at), csv_text(r.status)]
             for r in page.rows]
     audit.log(db, actor_type="admin", actor_id=admin.id, action="export.users_csv", target_type="export",
               metadata={"rows": len(rows), "q": (q or "")[:64], "chair_id": str(chair_id) if chair_id else None,

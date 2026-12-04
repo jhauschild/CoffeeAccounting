@@ -8,6 +8,7 @@
 <p><a href="/admin/users">&larr; {{ t("admin.users.title") }}</a></p>
 <h1>{{ u.display_name }} <span class="muted">({{ u.chair.short_name }})</span>
   <span class="badge">{{ t("admin.status." ~ u.status) }}</span></h1>
+<p>{{ t("admin.detail.email") }}: {% if u.email %}{{ u.email }}{% else %}<span class="muted">{{ t("admin.detail.no_email") }}</span>{% endif %}</p>
 {% if detail.merged_profiles %}
 <p class="muted">{{ t("admin.detail.includes_merged") }}: {% for m in detail.merged_profiles %}{{ m.display_name }} ({{ m.chair.short_name }}){{ ", " if not loop.last }}{% endfor %}</p>
 {% endif %}

@@ -11,9 +11,9 @@ from starlette.responses import Response
 from app.db import read_session, write_session
 from app.models import NOTE_MAX
 from app.money import format_amount
-from app.services import authz, exports, ledger, profiles, roles, sessions, stats, users
+from app.services import authz, exports, ledger, profiles, registration, roles, sessions, stats, users
 from app.services import audit
-from app.services.errors import InvalidInput, NotFound, ServiceError
+from app.services.errors import Conflict, InvalidInput, NotFound, ServiceError
 from app.services.mail import send_in_background
 from app.web import admin_deps as ad
 from app.web.deps import Redirect, client_ip, parse_uuid
@@ -114,6 +114,35 @@ def ledger_export(request: Request, date_from: str = Query("", alias="from", max
         data = exports.ledger_csv(db, ctx.admin, date_from=d_from, date_to=d_to, chair_id=chair_id,
                                   ip=client_ip(request))
     return _csv_response(data, exports.csv_filename("ledger"))
+
+
+# ----- pending sign-ups (global admin) ----------------------------------------------------------
+@router.get("/registrations")
+def pending_registrations(request: Request, ctx: ad.AdminContext = Depends(ad.require_global_admin)):
+    with read_session() as db:
+        rows = registration.list_pending_members(db)
+        guests = registration.list_pending_guests(db)
+    return ad.page(request, ctx, "admin/registrations.html", {"rows": rows, "guests": guests})
+
+
+_ACCEPT_ERRORS = {registration.REASON_USERNAME_TAKEN: "registration_username_taken",
+                  registration.REASON_EMAIL_TAKEN: "registration_email_taken"}
+
+
+@router.post("/registrations/{pending_id}/accept", dependencies=[Depends(ad.require_admin_csrf)])
+def accept_registration(request: Request, pending_id: str, ctx: ad.AdminContext = Depends(ad.require_global_admin)):
+    """Create the account from a sign-up that never opened the confirmation mail. Global admin only."""
+    pid = parse_uuid(pending_id)
+    if pid is None:
+        return ad.back("/admin/registrations", err="not_found")
+    try:
+        with write_session() as db:
+            registration.accept_member(db, pid, admin=ctx.admin, ip=client_ip(request))
+    except Conflict as exc:
+        return ad.back("/admin/registrations", err=_ACCEPT_ERRORS.get(exc.context.get("reason"), "conflict"))
+    except ServiceError as exc:
+        return ad.back("/admin/registrations", err=ad.error_key(exc))
+    return ad.back("/admin/registrations", msg="registration_accepted")
 
 
 # ----- user detail ------------------------------------------------------------------------------
