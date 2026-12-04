@@ -52,7 +52,7 @@ from app.config import get_settings
 from app.models import EMAIL_MAX, USERNAME_MAX, AdminUser, Chair, PendingRegistration, User
 from app.services import achievements, audit, passwords, ratelimit, signing, users
 from app.services.authz import require_global
-from app.services.errors import Conflict, Forbidden, InvalidInput, InvalidToken, RateLimited
+from app.services.errors import Conflict, Forbidden, InvalidInput, InvalidToken, NotFound, RateLimited
 from app.services.mail import MailMessage, build_message, normalize_address
 from app.services.mail_templates import (already_registered, guest_sponsor_request, member_verification,
                                          neutralise_urls)
@@ -343,6 +343,126 @@ def confirm_member(db: Session, raw_token: str | None, *, pending_id: str | None
     audit.log(db, actor_type="user", actor_id=user.id, action="user.verified", target_type="user",
               target_id=user.id, metadata={"coffee_status": result.coffee_status}, ip=ip, now=now)
     return result
+
+
+# ----- admin: list and accept without the mailed link ------------------------------------------
+@dataclass(frozen=True)
+class PendingMemberRow:
+    """One member sign-up still waiting to become an account. No password hash and no token."""
+
+    id: uuid.UUID
+    username: str
+    display_name: str
+    email: str
+    chair_short_name: str
+    chair_full_name: str
+    created_at: datetime
+    expires_at: datetime
+    link_expired: bool
+
+
+def list_pending_members(db: Session, now: datetime | None = None) -> list[PendingMemberRow]:
+    """Open member sign-ups (not yet confirmed), newest first, including ones whose mail link has expired.
+
+    A row stays until it is confirmed, accepted, or removed by `purge-expired`. Guest requests are listed
+    separately by `list_pending_guests`."""
+    now = ensure_utc(now) if now is not None else utcnow()
+    rows = db.execute(
+        select(PendingRegistration, Chair)
+        .join(Chair, Chair.id == PendingRegistration.chair_id)
+        .where(PendingRegistration.kind == "member", PendingRegistration.consumed_at.is_(None))
+        .order_by(PendingRegistration.created_at.desc(), PendingRegistration.id)
+    ).all()
+    out = []
+    for pending, chair in rows:
+        expires = ensure_utc(pending.expires_at)
+        out.append(PendingMemberRow(
+            pending.id, pending.username, pending.display_name, pending.email or "",
+            chair.short_name, chair.full_name, ensure_utc(pending.created_at), expires, expires <= now))
+    return out
+
+
+@dataclass(frozen=True)
+class PendingGuestRow:
+    """One guest request still waiting for the sponsor. No password hash and no token."""
+
+    id: uuid.UUID
+    username: str
+    display_name: str
+    sponsor_id: uuid.UUID
+    sponsor_name: str
+    sponsor_email: str
+    chair_short_name: str
+    chair_full_name: str
+    created_at: datetime
+    expires_at: datetime
+    link_expired: bool
+
+
+def list_pending_guests(db: Session, now: datetime | None = None) -> list[PendingGuestRow]:
+    """Open guest requests (not yet approved or rejected), newest first, including expired approval links.
+
+    A row stays until the sponsor acts or `purge-expired` removes it. The sponsor's name and university
+    address are included so an admin can see who was asked to approve."""
+    now = ensure_utc(now) if now is not None else utcnow()
+    rows = db.execute(
+        select(PendingRegistration, Chair, User)
+        .join(Chair, Chair.id == PendingRegistration.chair_id)
+        .join(User, User.id == PendingRegistration.sponsor_id)
+        .where(PendingRegistration.kind == "guest", PendingRegistration.consumed_at.is_(None))
+        .order_by(PendingRegistration.created_at.desc(), PendingRegistration.id)
+    ).all()
+    out = []
+    for pending, chair, sponsor_user in rows:
+        expires = ensure_utc(pending.expires_at)
+        out.append(PendingGuestRow(
+            pending.id, pending.username, pending.display_name, sponsor_user.id, sponsor_user.display_name,
+            sponsor_user.email or "", chair.short_name, chair.full_name, ensure_utc(pending.created_at),
+            expires, expires <= now))
+    return out
+
+
+def accept_member(db: Session, pending_id: uuid.UUID, *, admin: AdminUser, ip: str | None = None,
+                  now: datetime | None = None) -> User:
+    """Create the verified member from an open sign-up, without the confirmation link. Global admin only.
+
+    The person signs in afterwards with the username and password they chose; no session is issued here and
+    no mail is sent. An expired link can still be accepted while the row exists. Raises `Forbidden` for a
+    non-global admin, `NotFound` when the row is missing, already used, or a guest request, `Conflict`
+    (reason ``username_taken`` or ``email_taken``) when the name or address was taken meanwhile, and
+    `InvalidInput` when the chair has been deactivated. The row is consumed only when the account is created.
+    """
+    require_global(admin)
+    now = ensure_utc(now) if now is not None else utcnow()
+    row = db.get(PendingRegistration, pending_id) if isinstance(pending_id, uuid.UUID) else None
+    if row is None or row.kind != "member" or row.consumed_at is not None:
+        raise NotFound("pending registration not found")
+    if username_taken(db, row.username_normalized):
+        raise Conflict("username is taken", field="username", reason=REASON_USERNAME_TAKEN)
+    if db.scalar(select(User.id).where(User.email == row.email)) is not None:
+        raise Conflict("e-mail address is already registered", field="email", reason=REASON_EMAIL_TAKEN)
+    _active_chair(db, row.chair_id)
+    consumed = db.execute(
+        update(PendingRegistration)
+        .where(PendingRegistration.id == row.id, PendingRegistration.consumed_at.is_(None))
+        .values(consumed_at=now).execution_options(synchronize_session=False))
+    if consumed.rowcount != 1:
+        raise NotFound("pending registration not found")
+    try:
+        with db.begin_nested():
+            user = users.create_account(
+                db, kind="member", username=row.username, username_normalized=row.username_normalized,
+                display_name=row.display_name, chair_id=row.chair_id, password_hash=row.password_hash,
+                email=row.email, verified_at=now, stats_private=bool(row.stats_private), now=now)
+    except IntegrityError as exc:
+        raise Conflict("username or e-mail address is already registered", reason=REASON_USERNAME_TAKEN) from exc
+    audit.log(db, actor_type="admin", actor_id=admin.id, action="registration.accepted", target_type="user",
+              target_id=user.id,
+              metadata={"kind": "member", "username": user.username, "chair_id": str(user.chair_id),
+                        "pending_registration_id": str(row.id),
+                        "email_domain": (row.email or "").rsplit("@", 1)[-1]},
+              ip=ip, now=now)
+    return user
 
 
 # ----- guests: request, approve, reject ---------------------------------------------------------

@@ -74,6 +74,7 @@ POST_DATA = {
     "/admin/users/{user_id}/group-admin/promote": {},
     "/admin/users/{user_id}/group-admin/demote": {},
     "/admin/users/{user_id}/sponsor": {"sponsor_id": "{user2_id}"},
+    "/admin/registrations/{pending_id}/accept": {},
     "/admin/stepup/confirm": {"payload": "not-a-payload", "nonce": "x"},
 }
 
@@ -104,6 +105,7 @@ NON_BALANCE_POSTS = {
     "/admin/users/{user_id}/group-admin/promote", "/admin/users/{user_id}/group-admin/demote",
     "/admin/users/{user_id}/sponsor",                                   # role assignment, sponsor change (task 4.3)
     "/admin/users/{user_id}/avatar/remove", "/admin/users/{user_id}/status-text/remove",  # profile moderation
+    "/admin/registrations/{pending_id}/accept",                         # accept a sign-up without the mail link
 }
 # Entry forms of the step-up actions: they only PREVIEW (a rolled-back dry run) and render the confirm page.
 PREVIEW_POSTS = {

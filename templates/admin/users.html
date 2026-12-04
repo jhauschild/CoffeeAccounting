@@ -27,10 +27,11 @@
 </section>
 <section class="card">
   <div class="table-wrap"><table class="table-cards">
-    <thead><tr><th>{{ t("admin.csv.name") }}</th><th>{{ t("admin.csv.chair") }}</th><th class="num">{{ t("admin.csv.shots") }}</th><th class="num">{{ t("admin.csv.consumed") }}</th><th class="num">{{ t("admin.csv.paid") }}</th><th class="num">{{ t("admin.csv.balance") }}</th><th>{{ t("admin.csv.last_activity") }}</th><th>{{ t("admin.csv.status") }}</th></tr></thead>
+    <thead><tr><th>{{ t("admin.csv.name") }}</th><th>{{ t("admin.csv.email") }}</th><th>{{ t("admin.csv.chair") }}</th><th class="num">{{ t("admin.csv.shots") }}</th><th class="num">{{ t("admin.csv.consumed") }}</th><th class="num">{{ t("admin.csv.paid") }}</th><th class="num">{{ t("admin.csv.balance") }}</th><th>{{ t("admin.csv.last_activity") }}</th><th>{{ t("admin.csv.status") }}</th></tr></thead>
     <tbody>
     {% for u in result.rows %}<tr>
       <td data-label="{{ t('admin.csv.name') }}"><a href="/admin/users/{{ u.id }}">{{ u.display_name }}</a></td>
+      <td data-label="{{ t('admin.csv.email') }}">{% if u.email %}{{ u.email }}{% else %}–{% endif %}</td>
       <td data-label="{{ t('admin.csv.chair') }}">{{ u.chair_short }}</td>
       <td class="num" data-label="{{ t('admin.csv.shots') }}">{{ u.shots }}</td>
       <td class="num" data-label="{{ t('admin.csv.consumed') }}">{{ u.consumed_cents|money }}</td>
@@ -38,7 +39,7 @@
       <td class="num" data-label="{{ t('admin.csv.balance') }}">{{ bal(u.balance_cents) }}</td>
       <td data-label="{{ t('admin.csv.last_activity') }}">{{ u.last_activity_at|local if u.last_activity_at else "–" }}</td>
       <td data-label="{{ t('admin.csv.status') }}">{{ t("admin.status." ~ u.status) }}</td></tr>
-    {% else %}<tr><td colspan="8" class="muted">{{ t("admin.none") }}</td></tr>{% endfor %}
+    {% else %}<tr><td colspan="9" class="muted">{{ t("admin.none") }}</td></tr>{% endfor %}
     </tbody></table></div>
   {{ pager("/admin/users", result.page, result.pages, query) }}
 </section>

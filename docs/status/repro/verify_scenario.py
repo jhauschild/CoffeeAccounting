@@ -349,7 +349,7 @@ def main() -> int:
         row = by_name.get(u["display_name"])
         check(f"users.csv has {u['display_name']}", row is not None, True)
         if row:
-            check(f"users.csv {u['display_name']}", (int(row[2]), cents(row[3]), cents(row[4]), cents(row[5])),
+            check(f"users.csv {u['display_name']}", (int(row[3]), cents(row[4]), cents(row[5]), cents(row[6])),
                   (totals[uid]["shots"], totals[uid]["consumed"], totals[uid]["paid"],
                    totals[uid]["consumed"] - totals[uid]["paid"]))
     check("users.csv row count", len(rows), len(non_merged))

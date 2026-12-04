@@ -187,7 +187,7 @@ def test_every_referenced_admin_string_exists():
     dynamic += [f"admin.status.{x}" for x in ("active", "inactive", "merged")]
     dynamic += [f"admin.users.sort_{x}" for x in ("balance", "name", "consumption", "activity")]
     dynamic += [f"admin.login.error.{x}" for x in ("invalid_login", "invalid_code", "rate_limited")]
-    dynamic += [f"admin.csv.{x}" for x in ("name", "chair", "shots", "consumed", "paid", "balance", "last_activity",
+    dynamic += [f"admin.csv.{x}" for x in ("name", "email", "chair", "shots", "consumed", "paid", "balance", "last_activity",
                                          "status", "date", "type", "quantity", "unit_price", "amount", "note",
                                          "admin", "event_id")]
     missing = [k for k in sorted(keys | set(dynamic)) if k not in catalog]

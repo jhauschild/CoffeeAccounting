@@ -147,10 +147,11 @@ def test_users_csv_format_filters_and_audit(db, world, global_admin, chair):
     with write_session() as w:
         data = exports.users_csv(w, global_admin, chair_id=chair.id, sort="name")
     rows = parse(data)
-    assert rows[0] == ["Name", "Chair", "Shots", "Consumed", "Paid", "Balance", "Last activity", "Status"]
+    assert rows[0] == ["Name", "E-mail", "Chair", "Shots", "Consumed", "Paid", "Balance", "Last activity", "Status"]
     assert [r[0] for r in rows[1:]] == ["Alice Müller", "Cleo"]
     alice = rows[1]
-    assert alice[2:6] == ["3", "1,80", "1,00", "0,80"]  # decimal comma by default
+    assert alice[1] == ""  # legacy profile without a university address
+    assert alice[3:7] == ["3", "1,80", "1,00", "0,80"]  # decimal comma by default
     with read_session() as r:
         entry = r.query(AuditLog).filter_by(action="export.users_csv").one()
         assert entry.meta["rows"] == 2 and entry.actor_type == "admin"
@@ -164,7 +165,7 @@ def test_csv_decimal_separator_and_delimiter_configurable(db, world, global_admi
     with write_session() as w:
         data = exports.users_csv(w, global_admin, sort="name")
     rows = parse(data, ",")
-    assert rows[1][2:6] == ["3", "1.80", "1.00", "0.80"]
+    assert rows[1][3:7] == ["3", "1.80", "1.00", "0.80"]
 
 
 def test_csv_neutralizes_formula_injection_and_quotes(db, global_admin, chair):

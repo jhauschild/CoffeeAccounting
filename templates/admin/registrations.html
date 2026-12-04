@@ -1,0 +1,64 @@
+{% extends "admin/base.html" %}
+{% block admin_title %}{{ t("admin.registrations.title") }}{% endblock %}
+{% block admin_content %}
+<h1>{{ t("admin.registrations.title") }}</h1>
+<p class="muted">{{ t("admin.registrations.intro") }}</p>
+<section class="card">
+  <h2>{{ t("admin.registrations.members") }}</h2>
+  <div class="table-wrap"><table class="table-cards">
+    <thead><tr>
+      <th>{{ t("admin.csv.name") }}</th>
+      <th>{{ t("admin.registrations.username") }}</th>
+      <th>{{ t("admin.csv.email") }}</th>
+      <th>{{ t("admin.csv.chair") }}</th>
+      <th>{{ t("admin.registrations.requested") }}</th>
+      <th>{{ t("admin.registrations.expires") }}</th>
+      <th></th>
+    </tr></thead>
+    <tbody>
+    {% for row in rows %}<tr>
+      <td data-label="{{ t('admin.csv.name') }}">{{ row.display_name }}</td>
+      <td data-label="{{ t('admin.registrations.username') }}">{{ row.username }}</td>
+      <td data-label="{{ t('admin.csv.email') }}">{{ row.email }}</td>
+      <td data-label="{{ t('admin.csv.chair') }}">{{ row.chair_short_name }}</td>
+      <td data-label="{{ t('admin.registrations.requested') }}">{{ row.created_at|local }}</td>
+      <td data-label="{{ t('admin.registrations.expires') }}">{{ row.expires_at|local }}
+        <span class="muted">{% if row.link_expired %}{{ t("admin.registrations.link_expired") }}{% else %}{{ t("admin.registrations.link_open") }}{% endif %}</span></td>
+      <td>
+        <form method="post" action="/admin/registrations/{{ row.id }}/accept">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit">{{ t("admin.registrations.accept") }}</button>
+        </form>
+      </td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">{{ t("admin.registrations.empty") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+<section class="card">
+  <h2>{{ t("admin.registrations.guests") }}</h2>
+  <p class="muted">{{ t("admin.registrations.guests_intro") }}</p>
+  <div class="table-wrap"><table class="table-cards">
+    <thead><tr>
+      <th>{{ t("admin.csv.name") }}</th>
+      <th>{{ t("admin.registrations.username") }}</th>
+      <th>{{ t("admin.registrations.sponsor") }}</th>
+      <th>{{ t("admin.csv.email") }}</th>
+      <th>{{ t("admin.csv.chair") }}</th>
+      <th>{{ t("admin.registrations.requested") }}</th>
+      <th>{{ t("admin.registrations.guest_expires") }}</th>
+    </tr></thead>
+    <tbody>
+    {% for row in guests %}<tr>
+      <td data-label="{{ t('admin.csv.name') }}">{{ row.display_name }}</td>
+      <td data-label="{{ t('admin.registrations.username') }}">{{ row.username }}</td>
+      <td data-label="{{ t('admin.registrations.sponsor') }}"><a href="/admin/users/{{ row.sponsor_id }}">{{ row.sponsor_name }}</a></td>
+      <td data-label="{{ t('admin.csv.email') }}">{{ row.sponsor_email }}</td>
+      <td data-label="{{ t('admin.csv.chair') }}">{{ row.chair_short_name }}</td>
+      <td data-label="{{ t('admin.registrations.requested') }}">{{ row.created_at|local }}</td>
+      <td data-label="{{ t('admin.registrations.guest_expires') }}">{{ row.expires_at|local }}
+        <span class="muted">{% if row.link_expired %}{{ t("admin.registrations.link_expired") }}{% else %}{{ t("admin.registrations.link_open") }}{% endif %}</span></td>
+    </tr>
+    {% else %}<tr><td colspan="7" class="muted">{{ t("admin.registrations.guests_empty") }}</td></tr>{% endfor %}
+    </tbody></table></div>
+</section>
+{% endblock %}

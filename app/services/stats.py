@@ -230,6 +230,7 @@ def head_tiles(db: Session, admin: AdminUser) -> HeadTiles:
 class UserRow:
     id: uuid.UUID
     display_name: str
+    email: str | None
     chair_id: uuid.UUID
     chair_short: str
     shots: int
@@ -263,7 +264,11 @@ def _user_filters(db: Session, admin: AdminUser, q: str | None, chair_id: uuid.U
         clauses.append(User.status == status)
     needle = _fold(normalize_name(q or ""))[:120]
     if needle:
-        clauses.append(_fold_sql(User.normalized_name).like(f"%{_escape_like(needle)}%", escape="\\"))
+        # Name folding (muller/mueller) must not rewrite the address: "@" and dots stay as typed.
+        email_needle = (q or "").strip().casefold()[:120]
+        clauses.append(or_(
+            _fold_sql(User.normalized_name).like(f"%{_escape_like(needle)}%", escape="\\"),
+            func.lower(User.email).like(f"%{_escape_like(email_needle)}%", escape="\\")))
     return clauses
 
 
@@ -293,8 +298,8 @@ def list_users(
     balance = consumed - paid_amount
 
     stmt = (
-        select(User.id, User.display_name, User.chair_id, Chair.short_name, shots, consumed, paid_amount, balance,
-               User.last_activity_at, User.status)
+        select(User.id, User.display_name, User.email, User.chair_id, Chair.short_name, shots, consumed,
+               paid_amount, balance, User.last_activity_at, User.status)
         .join(Chair, Chair.id == User.chair_id)
         .outerjoin(cons, cons.c.uid == User.id).outerjoin(paid, paid.c.uid == User.id)
         .where(*clauses)

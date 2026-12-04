@@ -3,6 +3,7 @@
 STRINGS: dict[str, str] = {
     # CSV headers
     "admin.csv.name": "Name",
+    "admin.csv.email": "E-mail",
     "admin.csv.chair": "{chair_label}",
     "admin.csv.shots": "Shots",
     "admin.csv.consumed": "Consumed",
@@ -29,6 +30,7 @@ STRINGS: dict[str, str] = {
     "admin.nav.label": "Administration",
     "admin.nav.dashboard": "Dashboard",
     "admin.nav.users": "Users",
+    "admin.nav.registrations": "Pending sign-ups",
     "admin.nav.exports": "Exports",
     "admin.nav.qr": "QR codes",
     "admin.nav.chairs": "{chair_label}s",
@@ -113,7 +115,7 @@ STRINGS: dict[str, str] = {
 
     # ----- users -----
     "admin.users.title": "Users",
-    "admin.users.search": "Search by name",
+    "admin.users.search": "Search by name or e-mail",
     "admin.users.all_chairs": "All {chair_label}s",
     "admin.users.all_statuses": "All",
     "admin.users.sort": "Sort by",
@@ -128,8 +130,35 @@ STRINGS: dict[str, str] = {
     "admin.users.export": "Download CSV (current filters)",
     "admin.users.count": "{n} entries",
 
+    # ----- pending sign-ups (global admin) -----
+    "admin.registrations.title": "Pending sign-ups",
+    "admin.registrations.intro": (
+        "People who registered with a university e-mail address and have not opened the confirmation link. "
+        "Accepting creates the account with the username and password they chose, so they can sign in without "
+        "that e-mail. This still works after the link has expired, until the expired-data cleanup removes the "
+        "sign-up."
+    ),
+    "admin.registrations.members": "Member sign-ups",
+    "admin.registrations.guests": "Guest requests",
+    "admin.registrations.guests_intro": (
+        "A guest is waiting for the member who vouches for them to open the approval mail. "
+        "The request stays listed until that member approves or rejects it, or the expired-data cleanup removes it."
+    ),
+    "admin.registrations.username": "Username",
+    "admin.registrations.sponsor": "Sponsor",
+    "admin.registrations.requested": "Requested",
+    "admin.registrations.expires": "Confirmation link",
+    "admin.registrations.guest_expires": "Approval link",
+    "admin.registrations.link_open": "still valid",
+    "admin.registrations.link_expired": "expired",
+    "admin.registrations.accept": "Accept without e-mail",
+    "admin.registrations.empty": "No member sign-ups are waiting.",
+    "admin.registrations.guests_empty": "No guest requests are waiting.",
+
     # ----- user detail -----
     "admin.detail.totals": "Totals",
+    "admin.detail.email": "University e-mail",
+    "admin.detail.no_email": "Guest account, no university e-mail",
     "admin.detail.includes_merged": "Includes merged profiles",
     "admin.detail.payment": "Record a payment",
     "admin.detail.payment_amount": "Amount received ({currency})",
@@ -297,6 +326,7 @@ STRINGS: dict[str, str] = {
     "admin.msg.chair_deactivated": "{chair_label} deactivated.",
     "admin.msg.chair_reactivated": "{chair_label} reactivated.",
     "admin.msg.price_added": "Price added.",
+    "admin.msg.registration_accepted": "Account created. They can sign in with the username and password they chose; the confirmation e-mail is not needed.",
     "admin.msg.password_changed": "Password changed. Your other sessions were signed out.",
     "admin.msg.sessions_revoked": "All other sessions were signed out.",
     "admin.err.invalid_amount": "The amount is not valid. Use a format like 12.50 or 12,50 (at most two decimals).",
@@ -308,6 +338,8 @@ STRINGS: dict[str, str] = {
     "admin.err.no_price": "No price is configured; enter the amount explicitly.",
     "admin.err.no_change": "Nothing to book: the value is already the same.",
     "admin.err.not_found": "Not found.",
+    "admin.err.registration_username_taken": "That username was taken in the meantime. Ask them to register again with a different username.",
+    "admin.err.registration_email_taken": "That e-mail address already has an account. They can sign in, or use \"Forgot your password?\".",
     "admin.err.user_inactive": "This profile is not active.",
     "admin.err.error": "The action could not be completed.",
     "admin.err.password_mismatch": "The two new passwords are different.",
