@@ -1,0 +1,105 @@
+name: Container rebuild
+
+# Weekly no-cache rebuild so floating python:3.X-slim picks up new base-image
+# digests (OS/distro patches). Python packages stay pinned via requirements.lock;
+# those move via deps-bump / lock changes. Complements pip-audit (advisories)
+# and quarterly deps-bump (interpreter minor + lock refresh).
+#
+# Weekly (not bi-weekly): public internet exposure — patch digests land irregularly;
+# a 7-day lag is enough without waiting ~14 days. Aligns with Monday pip-audit.
+on:
+  schedule:
+    # One hour after pip-audit (17 6 * * 1).
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: container-rebuild
+  cancel-in-progress: true
+
+env:
+  IMAGE_LOCAL: coffee-ledger:ci
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Docker metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=latest
+            type=sha,format=long
+
+      - name: Build image (pull base, no cache)
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          load: true
+          pull: true
+          no-cache: true
+          tags: ${{ env.IMAGE_LOCAL }}
+
+      - name: Smoke-test image
+        env:
+          SECRET_KEY: ci-secret-key-at-least-32-characters-long!!
+          PUBLIC_BASE_URL: https://coffee.example.org
+          MAIL_FROM: "Coffee Ledger <coffee@example.org>"
+        run: |
+          set -euo pipefail
+          docker volume create coffee-ci-data
+          run_common=(
+            --env ENVIRONMENT=production
+            --env SECRET_KEY
+            --env PUBLIC_BASE_URL
+            --env MAIL_FROM
+            --env MAIL_BACKEND=smtp
+            --env SMTP_HOST=127.0.0.1
+            --env SMTP_PORT=587
+            --env SMTP_SECURITY=starttls
+            --env DATABASE_URL=sqlite:////data/coffee.db
+            --env SECRETS_DIR=/secrets
+            --volume coffee-ci-data:/data
+          )
+          docker run --rm "${run_common[@]}" "$IMAGE_LOCAL" alembic upgrade head
+          docker run -d --name coffee-ci "${run_common[@]}" --publish 8000:8000 "$IMAGE_LOCAL"
+          cleanup() {
+            docker rm -f coffee-ci >/dev/null 2>&1 || true
+            docker volume rm coffee-ci-data >/dev/null 2>&1 || true
+          }
+          trap cleanup EXIT
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/healthz >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:8000/healthz | grep -q '"status":"ok"'
+          curl -sf http://127.0.0.1:8000/readyz | grep -q '"status":"ok"'
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Push image to GHCR
+        run: |
+          set -euo pipefail
+          while IFS= read -r tag; do
+            [ -z "$tag" ] && continue
+            docker tag "$IMAGE_LOCAL" "$tag"
+            docker push "$tag"
+          done <<EOF
+          ${{ steps.meta.outputs.tags }}
+          EOF
